@@ -1,5 +1,6 @@
 from pypeit.par import pypeitpar
 from pypeit.core import telluric
+from pypeit.pypmsgs import PypeItError
 from pypeit.spectrographs.util import load_spectrograph
 import zap
 import os
@@ -31,7 +32,7 @@ def read_setup_cfg(section, key):
 
     return my_value
 
-telgridfile = read_setup_cfg('processing', 'telgridfile')
+telgridfile = os.path.expanduser(read_setup_cfg('processing', 'telgridfile'))
 try:
     hdu = fits.open(telgridfile)
 except:
@@ -66,29 +67,35 @@ def telluric_correct(infile_path: str,  star_ra: float, star_dec: float,
     outfile = re.sub('.fits', '_tellcorr.fits', infile_path)
     modelfile = re.sub('.fits', '_tellmodel.fits', infile_path)
 
+    telluric_par = par['telluric']
+    common = {
+        key: telluric_par[key]
+        for key in ('func', 'model', 'only_orders', 'teltype', 'tell_npca',
+                    'delta_coeff_bounds', 'minmax_coeff_bounds', 'pix_shift_bounds',
+                    'maxiter', 'popsize', 'tol')
+    }
     try:
-        TelStar = telluric.star_telluric(infile_path, par['telluric']['telgridfile'],
-                                        modelfile, outfile,
-                                        star_type=par['telluric']['star_type'],
-                                        star_mag=par['telluric']['star_mag'],
-                                        star_ra=par['telluric']['star_ra'],
-                                        star_dec=par['telluric']['star_dec'],
-                                        func=par['telluric']['func'],
-                                        model=par['telluric']['model'],
-                                        polyorder=par['telluric']['polyorder'],
-                                        only_orders=par['telluric']['only_orders'],
-                                        teltype=par['telluric']['teltype'], tell_npca=par['telluric']['tell_npca'],
-                                        mask_hydrogen_lines=par['sensfunc']['mask_hydrogen_lines'],
-                                        mask_helium_lines=par['sensfunc']['mask_helium_lines'],
-                                        hydrogen_mask_wid=par['sensfunc']['hydrogen_mask_wid'],
-                                        delta_coeff_bounds=par['telluric']['delta_coeff_bounds'],
-                                        minmax_coeff_bounds=par['telluric']['minmax_coeff_bounds'],
-                                        pix_shift_bounds=par['telluric']['pix_shift_bounds'],
-                                        maxiter=par['telluric']['maxiter'],
-                                        popsize=par['telluric']['popsize'],
-                                        tol=par['telluric']['tol'])
-    except ValueError:
-        print(f"[ERROR] Telluric correction of {os.path.base(infile_path)} FAILED!")
+        telluric.star_telluric(
+            infile_path, telgridfile, modelfile, outfile,
+            star_type=telluric_par['star_type'],
+            star_mag=telluric_par['star_mag'],
+            star_ra=telluric_par['star_ra'],
+            star_dec=telluric_par['star_dec'],
+            polyorder=telluric_par['polyorder'],
+            mask_hydrogen_lines=par['sensfunc']['mask_hydrogen_lines'],
+            mask_helium_lines=par['sensfunc']['mask_helium_lines'],
+            hydrogen_mask_wid=par['sensfunc']['hydrogen_mask_wid'],
+            **common,
+        )
+    except PypeItError as exc:
+        if not str(exc).startswith("No standard star was found within a tolerance of"):
+            raise
+        print("[INFO] No archival standard spectrum. Fitting a cubic continuum "
+              "and the telluric grid with PypeIt.")
+        # The spectrum carries the mask selected in the KSkyWizard GUI.
+        telluric.poly_telluric(
+            infile_path, telgridfile, modelfile, outfile, polyorder=3, **common,
+        )
 
 
 def kcwi_correct_extin(img0, hdr0):

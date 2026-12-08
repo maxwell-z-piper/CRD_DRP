@@ -1,9 +1,10 @@
 When testing the reduction, we found there were a few patches we needed to do to KSkyWizard and KcwiKit in order to have it run correctly.
 
 # KSkyWizard
-This file lives in ```/kskywizard/kskywizard/utils.py```.  The patch is specifically geared towards the ```star_telluric()``` function. Here, it queries the PypeIt library to retrieve the intrinsic telluric grid and then queries the Maunakea Atmosphere grid to map it. However, if the name of the standard you used does not exist, then the script throws an error.
 
-The patch does the following: if the name exists in the KSkyWizard, do nothing new. If the name does _not_ exist, PypeIt will assume the standard-star spectrum is a smooth polynomial:
+Copy `patches/utils.py` into the installed KSkyWizard package directory. For my Apple Silicon environment, this destination is `/Users/maxpiper/miniforge3-arm64/envs/kskywizard/lib/python3.11/site-packages/kskywizard/utils.py`.
+
+PypeIt looks up the standard-star spectrum by sky coordinates. When PypeIt cannot find an archival match, as with Feige 24 in my installation, the patch retries with a cubic Legendre continuum and the same Maunakea atmospheric grid. The fallback uses the wavelengths selected in KSkyWizard and writes the usual `*_tellmodel.fits` and `*_tellcorr.fits` files. KSkyWizard expands `~` in the configured grid path before passing it to PypeIt.
 
 $$
 F_{\rm obs} \approx P(\lambda)T(\lambda),
@@ -18,12 +19,10 @@ $$
 T(\lambda) = \text{atmospheric transmission drawn from/fitted using the Maunakea TelFit grid.}
 $$
 
-So, it asks "What smooth underlying continuum plus what atmospheric absorption best explains this observed standard-star spectrum?", and from this polynomial is able to create the same ```*_tellmodel.fits``` and ```*_tellcorr.fits``` products that KSkyWizard normally produces.
-
 # KcwiKit
-This file lives in ```/KcwiKit/kcwikit/kcwi/kcwi.py```. The patch is geared at making sure bad pixels are correctly masked. We found that when it tries to convert NaN -> int, instead of it being 0 it gets assigned to -2147483648, which then results in enormously negative normalized flux values for those specific pixels, even after stacking.
+This file lives in `/Users/maxpiper/miniforge3-arm64/envs/kcwikit/lib/python3.12/site-packages/kcwikit/kcwi/kcwi.py`. The patch is geared at making sure bad pixels are correctly masked. We found that when it tries to convert NaN -> int, instead of it being 0 it gets assigned to -2147483648, which then results in enormously negative normalized flux values for those specific pixels, even after stacking.
 
-The patch does the following: it first converts all Nan -> 0, then does the int conversion step. The 0 is important here because during the ```kcwi_stack()``` procedure, pixels assigned 0 are flagged as invalid, therefore they do not get passed to be stacked. This is the original intention of the script, and it seems that this bug with NumPy was causing the error.
+The patch does the following: it first converts all Nan -> 0, then does the int conversion step. The 0 is important here because during the kcwi_stack() procedure, pixels assigned 0 are flagged as invalid, therefore they do not get passed to be stacked. This is the original intention of the script, and it seems that this bug with NumPy was causing the error.
 
 # Installation
 

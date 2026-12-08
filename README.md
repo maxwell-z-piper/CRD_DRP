@@ -2,7 +2,7 @@
 # CRD_DRP
 
 `CRD_DRP` is the reduction and reduction-validation pipeline that prepares
-KCWI/KCRM observations for the `CRD_DAP` science-analysis pipeline.
+KCWI BL+RH3 observations for the `CRD_DAP`.
 
 The intended boundary is:
 
@@ -16,6 +16,8 @@ The final KcwiKit science/variance/mask/effective-exposure cubes are never
 modified by the atmospheric-mask stage. Instead, CRD_DRP creates a 1-D boolean
 mask on each arm's exact native observed wavelength grid.
 
+Note the two jupyter notebooks, `create_region_masks.ipynb` and `kcwikit_alignment_script.ipynb`, as these will be used in the later steps of the reduction process. Additionally, note the default configuration file from the `kcwidrp`, `kcwi.cfg`, can be directly copy-paste into the raw data directory for ease-of-use when running the specific stages of the `kcwidrp`.
+
 ## Workflow
 
 ```text
@@ -24,7 +26,7 @@ Raw KCWI/KCRM data
         v
 KCWI DRP
         |
-        +--> KCRM multi-exposure cosmic-ray masking where appropriate
+        +--> multi-exposure cosmic-ray masking where appropriate
         |
         v
 KSkyWizard
@@ -45,11 +47,11 @@ validation/03_validate_reduction_package.py
 CRD_DRP_reduction_manifest.json
         |
         v
-CRD_DAP
+     CRD_DAP
 ```
 
 The existing reduction instructions remain the detailed guide through KcwiKit
-stacking. The scripts below begin after final BLUE and RED KcwiKit stacks exist.
+stacking. Below and more detailed notes of the scripts used after the final blue and red KcwiKit stacks exist.
 
 ## `validation/01_validate_kcwikit_stacks.py`
 
@@ -159,22 +161,3 @@ validation_products/03_reduction_package/CRD_DRP_reduction_manifest.json
 ```
 
 This manifest is the contractual handoff to CRD_DAP.
-
-## Planned CRD_DAP integration
-
-The next CRD_DAP revision will make Script 01 read
-`CRD_DRP_reduction_manifest.json`, verify `validation_status == "PASS"`, load
-both arms and both atmospheric masks, and combine those masks with the native
-data-quality masks while preserving the components separately for provenance.
-
-Once that is implemented, downstream CRD_DAP scripts will no longer need to
-construct their own production atmospheric masks.
-
-## Important design rules
-
-- Do not interpolate over atmospheric wavelengths or overwrite science flux.
-- Do not define production masks from pPXF residuals.
-- Keep BLUE and RED symmetric at the data-contract level:
-  `i/v/m/e + native atmospheric mask + validation`.
-- Preserve the interval ECSV as human-readable provenance and the FITS mask as
-  the exact machine-readable native-grid product.
